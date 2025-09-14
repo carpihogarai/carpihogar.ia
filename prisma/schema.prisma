@@ -1,0 +1,166 @@
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. CONFIGURACIÓN
+model Settings {
+  id  Int     @id @default(autoincrement())
+  iva Float   @default(16)
+  bcv Float   @default(40)
+}
+
+// 2. PRODUCTOS E INVENTARIO
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
+}
+
+model Product {
+  id          Int           @id @default(autoincrement())
+  name        String
+  description String?
+  price       Float // Precio de venta base
+  categoryId  Int
+  category    Category      @relation(fields: [categoryId], references: [id])
+  inventory   Inventory?
+  BudgetItem  BudgetItem[]
+  POItem      POItem[]
+}
+
+model Inventory {
+  id        Int      @id @default(autoincrement())
+  productId Int      @unique
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int      @default(0)
+  movements StockMovement[]
+}
+
+// 3. CLIENTES Y PROYECTOS
+model Client {
+  id       Int       @id @default(autoincrement())
+  name     String
+  email    String    @unique
+  phone    String?
+  projects Project[]
+}
+
+model Project {
+  id        Int           @id @default(autoincrement())
+  name      String
+  clientId  Int
+  client    Client        @relation(fields: [clientId], references: [id])
+  files     ProjectFile[]
+  budgets   Budget[]
+  tasks     Task[]
+}
+
+model ProjectFile {
+  id        Int     @id @default(autoincrement())
+  name      String
+  url       String
+  projectId Int
+  project   Project @relation(fields: [projectId], references: [id])
+}
+
+// 4. PRESUPUESTOS
+model Budget {
+  id        Int          @id @default(autoincrement())
+  projectId Int
+  project   Project      @relation(fields: [projectId], references: [id])
+  createdAt DateTime     @default(now())
+  ivaRate   Float // Snapshot del IVA al momento de crear
+  bcvRate   Float // Snapshot del BCV al momento de crear
+  locked    Boolean      @default(false)
+  items     BudgetItem[]
+}
+
+model BudgetItem {
+  id        Int     @id @default(autoincrement())
+  budgetId  Int
+  budget    Budget  @relation(fields: [budgetId], references: [id])
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice Float // Snapshot del precio al momento de crear
+}
+
+// 5. COMPRAS Y PROVEEDORES
+model Supplier {
+  id           Int             @id @default(autoincrement())
+  name         String
+  contactEmail String?
+  orders       PurchaseOrder[]
+}
+
+model PurchaseOrder {
+  id         Int      @id @default(autoincrement())
+  supplierId Int
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  createdAt  DateTime @default(now())
+  status     String // e.g., "Pending", "Completed"
+  items      POItem[]
+}
+
+model POItem {
+  id              Int           @id @default(autoincrement())
+  purchaseOrderId Int
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  productId       Int
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  cost            Float
+}
+
+// 6. LOGÍSTICA
+model Truck {
+  id        Int        @id @default(autoincrement())
+  plate     String     @unique
+  model     String
+  shipments Shipment[]
+}
+
+model Driver {
+  id        Int        @id @default(autoincrement())
+  name      String
+  license   String     @unique
+  shipments Shipment[]
+}
+
+model Shipment {
+  id        Int      @id @default(autoincrement())
+  truckId   Int
+  truck     Truck    @relation(fields: [truckId], references: [id])
+  driverId  Int
+  driver    Driver   @relation(fields: [driverId], references: [id])
+  date      DateTime
+  origin    String
+  destiny   String
+}
+
+// 7. TAREAS Y MOVIMIENTOS
+model Task {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  dueDate     DateTime?
+  completed   Boolean  @default(false)
+  projectId   Int
+  project     Project  @relation(fields: [projectId], references: [id])
+}
+
+model StockMovement {
+  id          Int       @id @default(autoincrement())
+  inventoryId Int
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+  type        String // "IN" or "OUT"
+  quantity    Int
+  reason      String // e.g., "Venta", "Compra", "Ajuste"
+  createdAt   DateTime  @default(now())
+}
